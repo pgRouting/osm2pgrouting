@@ -72,8 +72,10 @@ jobs:
 
       - name: Configure compiler
         run: |
-          export CC=/usr/bin/${{ steps.install_cc.outputs.cc }}
-          export CXX=/usr/bin/${{ steps.install_cc.outputs.cxx }}
+          export CC=$(command -v ${{ steps.install_cc.outputs.cc }})
+          export CXX=$(command -v ${{ steps.install_cc.outputs.cxx }})
+          echo "CC=$CC CXX=$CXX"
+          test -x "$CC" && test -x "$CXX"
           export PATH=/usr/lib/postgresql/${{ matrix.psql }}/bin:$PATH
           mkdir build
           cd build
