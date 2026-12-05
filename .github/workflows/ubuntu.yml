@@ -28,6 +28,10 @@ jobs:
           release: [Debug, Release]
           os: [ubuntu-latest, ubuntu-22.04]
           compiler: [ gcc-latest, g++-11, clang ]
+          exclude:
+            # libpqxx 8 on ubuntu-latest requires <format> (GCC 13+)
+            - os: ubuntu-latest
+              compiler: g++-11
 
     steps:
       - uses: actions/checkout@v5
@@ -72,8 +76,11 @@ jobs:
 
       - name: Configure compiler
         run: |
-          export CC=/usr/bin/${{ steps.install_cc.outputs.cc }}
-          export CXX=/usr/bin/${{ steps.install_cc.outputs.cxx }}
+          export CC=$(command -v ${{ steps.install_cc.outputs.cc }})
+          export CXX=$(command -v ${{ steps.install_cc.outputs.cxx }})
+          echo "CC=$CC CXX=$CXX"
+          test -x "$CC"
+          test -x "$CXX"
           export PATH=/usr/lib/postgresql/${{ matrix.psql }}/bin:$PATH
           mkdir build
           cd build
