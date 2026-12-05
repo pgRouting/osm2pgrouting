@@ -23,30 +23,9 @@ jobs:
     strategy:
         fail-fast: false
         matrix:
-          postgres: [14, 15, 16, 17, 18]
-          postgis: [3.5, 3.6]
-          include:
-            - postgres: 18
-              pqxx: '7.10'
-            - postgres: 17
-              pqxx: '6.4'
-            - postgres: 16
-              pqxx: '6.4'
-            - postgres: 15
-              pqxx: '6.4'
-            - postgres: 14
-              pqxx: '6.4'
-          exclude:
-            - postgres: 18
-              postgis: 3.5
-            - postgres: 17
-              postgis: 3.6
-            - postgres: 16
-              postgis: 3.6
-            - postgres: 15
-              postgis: 3.6
-            - postgres: 14
-              postgis: 3.6
+          postgres: [14, 15, 16, 17, 18, 19]
+          postgis: ['3.7']
+          pqxx: ['8.0']
 
     container:
       image: postgis/postgis:${{ matrix.postgres }}-${{ matrix.postgis }}
