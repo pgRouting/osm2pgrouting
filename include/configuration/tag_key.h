@@ -52,7 +52,7 @@ class Tag_key : Element {
     inline std::string name() const {return get_attribute("name");}
 
     /* used in the export function */
-    std::vector<std::string> values(
+    std::vector<std::vector<std::string>> rows(
             const std::vector<std::string> &columns) const;
 
  private:

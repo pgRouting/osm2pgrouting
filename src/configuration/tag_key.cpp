@@ -63,9 +63,9 @@ Tag_key::get(const Tag &tag, const std::string &str) const {
 }
 
 
-std::vector<std::string> 
-Tag_key::values(const std::vector<std::string> &columns) const {
-    std::vector<std::string> export_values;
+std::vector<std::vector<std::string>>
+Tag_key::rows(const std::vector<std::string> &columns) const {
+    std::vector<std::vector<std::string>> export_rows;
 
     for (const auto &item : m_Tag_values) {
         auto row = item.second.values(columns, true);
@@ -76,9 +76,9 @@ Tag_key::values(const std::vector<std::string> &columns) const {
         if (row[5] == "") row[5] = row[4]; 
         if (row[6] == "") row[6] = row[4];
         if (row[7] == "") row[7] = "N"; 
-        export_values.push_back(tab_separated(row));
+        export_rows.push_back(row);
     }
-    return export_values;
+    return export_rows;
 }
 
 
