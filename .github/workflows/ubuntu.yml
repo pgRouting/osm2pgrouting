@@ -23,15 +23,36 @@ jobs:
     strategy:
         fail-fast: false
         matrix:
-          psql: [13, 14, 15, 16, 17, 18]
+          # Test from each OS's shipped PostgreSQL up to the latest PGDG version:
+          # 22.04 ships 14, 24.04 ships 16, and 26.04 (ubuntu-latest) ships 18.
+          psql: [14, 15, 16, 17, 18, 19]
           postgis: [3]
-          release: [Debug, Release]
-          os: [ubuntu-latest, ubuntu-22.04]
-          compiler: [ gcc-latest, g++-11, clang ]
+          # Release builds only on the main branch of the upstream pgRouting repository
+          release: ${{ (github.repository == 'pgRouting/osm2pgrouting' && github.ref == 'refs/heads/main') && fromJSON('["Release"]') || fromJSON('["Debug"]') }}
+          os: [ubuntu-latest, ubuntu-24.04, ubuntu-22.04]
+          compiler: [ gcc-latest, g++-14, clang ]
           exclude:
-            # libpqxx 8 on ubuntu-latest requires <format> (GCC 13+)
+            # Ubuntu 24.04 ships PostgreSQL 16
+            - os: ubuntu-24.04
+              psql: 14
+            - os: ubuntu-24.04
+              psql: 15
+            # ubuntu-latest (26.04) ships PostgreSQL 18
             - os: ubuntu-latest
-              compiler: g++-11
+              psql: 14
+            - os: ubuntu-latest
+              psql: 15
+            - os: ubuntu-latest
+              psql: 16
+            - os: ubuntu-latest
+              psql: 17
+            # Keep ubuntu-latest focused on its default compiler and Clang;
+            # GCC 14 is already covered on ubuntu-24.04
+            - os: ubuntu-latest
+              compiler: g++-14
+            # g++-14 is not available in the Ubuntu 22.04 repositories
+            - os: ubuntu-22.04
+              compiler: g++-14
 
     steps:
       - uses: actions/checkout@v5
@@ -54,7 +75,7 @@ jobs:
 
       - name: Install compiler
         id: install_cc
-        uses: rlalik/setup-cpp-compiler@master
+        uses: rlalik/setup-cpp-compiler@v2
         with:
           compiler: ${{ matrix.compiler }}
 
@@ -75,12 +96,10 @@ jobs:
             apt-cache policy libpqxx-dev
 
       - name: Configure compiler
+        env:
+          CC: ${{ steps.install_cc.outputs.cc }}
+          CXX: ${{ steps.install_cc.outputs.cxx }}
         run: |
-          export CC=$(command -v ${{ steps.install_cc.outputs.cc }})
-          export CXX=$(command -v ${{ steps.install_cc.outputs.cxx }})
-          echo "CC=$CC CXX=$CXX"
-          test -x "$CC"
-          test -x "$CXX"
           export PATH=/usr/lib/postgresql/${{ matrix.psql }}/bin:$PATH
           mkdir build
           cd build
