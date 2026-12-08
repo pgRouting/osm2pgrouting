@@ -138,17 +138,14 @@ Export2DB::install_postGIS() const {
 // /////////////////////
 
 
-bool Export2DB::exists(const std::string &table) const {
-    try {
-        pqxx::connection db_conn(conninf);
-        pqxx::work Xaction(db_conn);
-
-        Xaction.exec(std::string("SELECT '") + table + "'::regclass");
-        std::cout << "TABLE: " << vertices().addSchema() << " already exists.\n";
-        return true;
-    } catch (const std::exception &e) {
-        return false;
+bool
+Export2DB::exists(pqxx::work &Xaction, const std::string &table) const {
+    auto result = Xaction.exec(
+            "SELECT to_regclass('" + table + "') IS NOT NULL");
+    if (result[0][0].as<bool>()) {
+        std::cout << "TABLE: " << table << " already exists.\n";
     }
+    return result[0][0].as<bool>();
 }
 
 
@@ -158,28 +155,27 @@ void Export2DB::createTables() const {
         pqxx::connection db_conn(conninf);
         pqxx::work Xaction(db_conn);
 
-        if (!exists(vertices().addSchema())) {
+        if (!exists(Xaction, vertices().addSchema())) {
             Xaction.exec(vertices().create());
             std::cout << "TABLE: " << vertices().addSchema() << " created ... OK.\n";
         }
 
-        if (!exists(ways().addSchema())) {
+        if (!exists(Xaction, ways().addSchema())) {
             Xaction.exec(ways().create());
             Xaction.exec("CREATE INDEX ON "+ ways().addSchema() + "  USING btree (source)");
             Xaction.exec("CREATE INDEX ON "+ ways().addSchema() + "  USING btree (target)");
             std::cout << "TABLE: " << ways().addSchema() << " created ... OK.\n";
         }
 
-        if (!exists(pois().addSchema())) {
+        if (!exists(Xaction, pois().addSchema())) {
             Xaction.exec(pois().create());
             std::cout << "TABLE: " << pois().addSchema() << " created ... OK.\n";
         }
 
-        if (!exists(configuration().addSchema())) {
+        if (!exists(Xaction, configuration().addSchema())) {
             Xaction.exec(configuration().create());
             std::cout << "TABLE: " << configuration().addSchema() << " created ... OK.\n";
         }
-
 
         Xaction.commit();
     } catch (const std::exception &e) {
@@ -192,25 +188,26 @@ void Export2DB::createTables() const {
         try {
             pqxx::connection db_conn(conninf);
             pqxx::work Xaction(db_conn);
+
             /*
              * optional tables
              */
-            if (!exists(osm_nodes().addSchema())) {
+            if (!exists(Xaction, osm_nodes().addSchema())) {
                 Xaction.exec(osm_nodes().create());
                 std::cout << "TABLE: " << osm_nodes().addSchema() << " created ... OK.\n";
             }
 
-            if (!exists(osm_ways().addSchema())) {
+            if (!exists(Xaction, osm_ways().addSchema())) {
                 Xaction.exec(osm_ways().create());
                 std::cout << "TABLE: " << osm_ways().addSchema() << " created ... OK.\n";
             }
 
-            if (!exists(osm_relations().addSchema())) {
+            if (!exists(Xaction, osm_relations().addSchema())) {
                 Xaction.exec(osm_relations().create());
                 std::cout << "TABLE: " << osm_relations().addSchema() << " created ... OK.\n";
-        }
+            }
 
-        Xaction.commit();
+            Xaction.commit();
         } catch (const std::exception &e) {
             std::cerr <<  "\n" << e.what() << std::endl;
             std::cerr <<  "WARNING: could not create osm-*  tables" << std::endl;
