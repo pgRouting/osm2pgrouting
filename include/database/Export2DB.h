@@ -89,12 +89,11 @@ class Export2DB {
                  std::vector<T> &items,
                  const std::string &table) const {
              auto osm_table = m_tables.get_table(table);
-             std::vector<std::string> values(items.size(), "");
+             std::vector<std::vector<std::string>> values;
+             values.reserve(items.size());
 
-             size_t i(0);
-             for (auto it = items.begin(); it != items.end(); ++it, ++i) {
-                 auto item = *it;
-                 values[i] = tab_separated(item.values(osm_table.columns(), true));
+             for (const auto &item : items) {
+                 values.push_back(item.values(osm_table.columns(), true));
              }
 
              export_osm(values, osm_table);
@@ -115,8 +114,18 @@ class Export2DB {
  private:
 
      void export_osm(
-             const std::vector<std::string> &values,
+             const std::vector<std::vector<std::string>> &values,
              const Table &table) const;
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+     void insert_rows_stream(
+             const Table &table,
+             const std::vector<std::vector<std::string>> &rows) const;
+#else
+     void insert_rows_copy(
+             const Table &table,
+             const std::vector<std::vector<std::string>> &rows) const;
+#endif
 
      void process_section(const std::string &ways_columns, pqxx::work &Xaction) const;
 

@@ -22,10 +22,15 @@
 #include "database/Export2DB.h"
 #include "database/table_management.h"
 
+#ifdef OSM2PGR_HAS_STREAM_TO
+#include <optional>
+#endif
+
 #include <unistd.h>
 
 #include <iostream>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -44,6 +49,27 @@ std::string
 TO_STR(const T &x) {
     return  boost::lexical_cast<std::string>(x);
 }
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+/*
+ * Convert a row of raw values into a form accepted by pqxx::stream_to.
+ * Empty values are treated as SQL NULL, preserving the previous COPY behaviour.
+ */
+static
+std::vector<std::optional<std::string>>
+to_stream_row(const std::vector<std::string> &values) {
+    std::vector<std::optional<std::string>> fields;
+    fields.reserve(values.size());
+    for (const auto &field : values) {
+        if (field.empty()) {
+            fields.emplace_back();
+        } else {
+            fields.emplace_back(field);
+        }
+    }
+    return fields;
+}
+#endif
 
 
 Export2DB::Export2DB(const  po::variables_map &vm, const std::string &connection) :
@@ -243,10 +269,10 @@ Export2DB::export_configuration(const std::map<std::string, Tag_key>& items) con
 
     auto osm_table = m_tables.get_table("configuration");
 
-    std::vector<std::string> values;
+    std::vector<std::vector<std::string>> values;
 
     for (const auto &item : items) {
-        auto row = item.second.values(osm_table.columns());
+        auto row = item.second.rows(osm_table.columns());
         values.insert(values.end(), row.begin(), row.end());
     }
 
@@ -256,69 +282,107 @@ Export2DB::export_configuration(const std::map<std::string, Tag_key>& items) con
 
 void
 Export2DB::export_osm(
-        const std::vector<std::string> &values,
+        const std::vector<std::vector<std::string>> &values,
         const Table &table) const {
     if (values.empty()) return;
 
-    auto columns = table.columns();
-    std::string temp_table(table.temp_name());
-    auto create_sql = table.tmp_create();
-    std::string copy_sql( "COPY " + temp_table + " (" + comma_separated(columns) + ") FROM STDIN");
-
-#if 0
-    std::cout << "\n" << create_sql;
-    std::cout << "\n" << copy_sql;
-
-#endif
-
     try {
-
-
-        pqxx::connection db_con(conninf);
-        pqxx::work Xaction(db_con);
-        PGconn *mycon = PQconnectdb(conninf.c_str());
-
-        PGresult *res = PQexec(mycon, create_sql.c_str());
-        res = PQexec(mycon, copy_sql.c_str());
-        if (res) {};
-
-        for (auto it = values.begin(); it != values.end(); ++it) {
-            auto str = *it;
-
-            PQputline(mycon, str.c_str());
-        }
-
-        PQputline(mycon, "\\.\n");
-
-        if (PQendcopy(mycon) != 0) {
-            Xaction.exec("DROP TABLE " + temp_table);
-            PQfinish(mycon);
-            Xaction.commit();
-
-            if (values.size() < 2) {
-                for (const auto &v : values) {
-                std::cout << "\n*****ERROR HERE:\n" << v << "\n******";
-                }
-                return;
-            }
-
-            const int64_t inc = values.size() / 2;
-            std::vector<std::string> first(values.begin(), values.begin() + inc);
-            std::vector<std::string> second(values.begin() + inc, values.end());
-            export_osm(first, table);
-            export_osm(second, table);
-            return;
-        };
-
-        PQfinish(mycon);
-        Xaction.exec(m_tables.post_process(table));
-        Xaction.exec("DROP TABLE " + temp_table);
-        Xaction.commit();
+#ifdef OSM2PGR_HAS_STREAM_TO
+        insert_rows_stream(table, values);
+#else
+        insert_rows_copy(table, values);
+#endif
     } catch (const std::exception &e) {
         std::cerr <<  "\n" << e.what() << std::endl;
         std::cerr << "While exporting to " << table.addSchema() << " TODO insert one by one skip the guilty one\n";
+
+        if (values.size() < 2) {
+            for (const auto &row : values) {
+                std::cout << "\n*****ERROR HERE:\n" << tab_separated(row) << "\n******";
+            }
+            return;
+        }
+
+        const int64_t inc = values.size() / 2;
+        std::vector<std::vector<std::string>> first(values.begin(), values.begin() + inc);
+        std::vector<std::vector<std::string>> second(values.begin() + inc, values.end());
+        export_osm(first, table);
+        export_osm(second, table);
     }
 }
+
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+void
+Export2DB::insert_rows_stream(
+        const Table &table,
+        const std::vector<std::vector<std::string>> &rows) const {
+    auto columns = table.columns();
+    std::string temp_table(table.temp_name());
+    auto create_sql = table.tmp_create();
+
+    pqxx::connection db_con(conninf);
+    pqxx::work Xaction(db_con);
+    Xaction.exec(create_sql);
+
+    pqxx::stream_to stream =
+        pqxx::stream_to::table(Xaction, temp_table, columns);
+
+    for (const auto &row : rows) {
+        stream << to_stream_row(row);
+    }
+    stream.complete();
+
+    auto post_process = m_tables.post_process(table);
+    if (!post_process.empty()) {
+        Xaction.exec(post_process);
+    }
+
+    Xaction.exec("DROP TABLE " + temp_table);
+    Xaction.commit();
+}
+#else
+void
+Export2DB::insert_rows_copy(
+        const Table &table,
+        const std::vector<std::vector<std::string>> &rows) const {
+    auto columns = table.columns();
+    std::string temp_table(table.temp_name());
+    auto create_sql = table.tmp_create();
+
+    std::string copy_sql(
+            "COPY " + temp_table + " (" + comma_separated(columns) + ") FROM STDIN");
+
+    pqxx::connection db_con(conninf);
+    pqxx::work Xaction(db_con);
+    PGconn *mycon = PQconnectdb(conninf.c_str());
+
+    PGresult *res = PQexec(mycon, create_sql.c_str());
+    res = PQexec(mycon, copy_sql.c_str());
+    if (res) {};
+
+    for (const auto &row : rows) {
+        PQputline(mycon, tab_separated(row).c_str());
+    }
+
+    PQputline(mycon, "\\.\n");
+
+    if (PQendcopy(mycon) != 0) {
+        Xaction.exec("DROP TABLE " + temp_table);
+        PQfinish(mycon);
+        Xaction.commit();
+        throw std::runtime_error("COPY into " + temp_table + " failed");
+    }
+
+    PQfinish(mycon);
+    auto post_process = m_tables.post_process(table);
+    if (!post_process.empty()) {
+        Xaction.exec(post_process);
+    }
+    Xaction.exec("DROP TABLE " + temp_table);
+    Xaction.commit();
+}
+#endif
 
 
 
@@ -431,12 +495,8 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
     auto create_sql = table.tmp_create();
     auto temp_table(table.temp_name());
 
-    std::string copy_sql( "COPY " + temp_table + " (" + comma_separated(columns) + ") FROM STDIN");
-
-
     int64_t count = 0;
     size_t start = 0;
-    auto it = ways.begin();
 
     while (start < ways.size()) {
         auto limit = (start + chunck_size) < ways.size() ? start + chunck_size : ways.size();
@@ -444,17 +504,26 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
             pqxx::connection db_con(conninf);
             pqxx::work Xaction(db_con);
 
+#ifdef OSM2PGR_HAS_STREAM_TO
+            Xaction.exec(create_sql);
+
+            pqxx::stream_to stream =
+                pqxx::stream_to::table(Xaction, temp_table, columns);
+#else
+            std::string copy_sql(
+                    "COPY " + temp_table + " (" + ways_columns + ") FROM STDIN");
+
             PGconn *mycon = PQconnectdb(conninf.c_str());
             PGresult *res = PQexec(mycon, create_sql.c_str());
             res = PQexec(mycon, copy_sql.c_str());
             if (res) {};
+#endif
 
 
             for (auto i = start; i < limit; ++i) {
-                auto way = *it;
+                auto way = ways[i];
 
                 ++count;
-                ++it;
 
                 if (way.tag_config().key() == "" || way.tag_config().value() == "") continue;
 
@@ -495,12 +564,22 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
                         values.push_back(length);
 
                     values.push_back(way.name());
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+                    stream << to_stream_row(values);
+#else
                     PQputline(mycon, tab_separated(values).c_str());
+#endif
                 }
             }
 
+#ifdef OSM2PGR_HAS_STREAM_TO
+            stream.complete();
+#else
             PQputline(mycon, "\\.\n");
             PQendcopy(mycon);
+            PQfinish(mycon);
+#endif
 
             print_progress(ways.size(), count);
             process_section(ways_columns, Xaction);
