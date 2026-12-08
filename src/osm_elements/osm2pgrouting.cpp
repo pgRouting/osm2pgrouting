@@ -41,6 +41,10 @@
 #include "utilities/handle_pgpass.h"
 #include "utilities/prog_options.h"
 
+#ifndef OSM2PGROUTING_VERSION
+#define OSM2PGROUTING_VERSION "unknown"
+#endif
+
 #if defined(__linux__)
 static
 size_t lines_in_file(const std::string file_name) {
@@ -98,7 +102,8 @@ int main(int argc, char* argv[]) {
         }
 
         if (vm.count("version")) {
-            std::cout << "This is osm2pgrouting Version 3.0.0\n";
+            std::cout << "This is osm2pgrouting Version "
+                      << OSM2PGROUTING_VERSION << "\n";
             return 0;
         }
 
