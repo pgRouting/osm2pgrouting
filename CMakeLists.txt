@@ -8,7 +8,7 @@ if ( ${CMAKE_SOURCE_DIR} STREQUAL ${CMAKE_BINARY_DIR} )
     You may need to remove CMakeCache.txt." )
 endif()
 
-PROJECT(osm2pgrouting VERSION 3.0.0
+PROJECT(osm2pgrouting VERSION 3.0.1
   LANGUAGES C CXX)
 
 LIST(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
@@ -80,6 +80,10 @@ INCLUDE_DIRECTORIES(src
     )
 
 ADD_EXECUTABLE(osm2pgrouting ${osm2pgrouting_lib_SOURCES})
+
+TARGET_COMPILE_DEFINITIONS(osm2pgrouting PRIVATE
+    OSM2PGROUTING_VERSION="${PROJECT_VERSION}"
+    )
 
 TARGET_LINK_LIBRARIES(osm2pgrouting
     ${PQXX_LIBRARIES}
