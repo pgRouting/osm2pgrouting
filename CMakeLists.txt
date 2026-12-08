@@ -50,6 +50,11 @@ else()
   set(CMAKE_CXX_STANDARD 14)
 endif()
 
+# pqxx::stream_to (bulk inserts) is available in libpqxx 7.8 and newer
+if (PQXX_VERSION VERSION_GREATER_EQUAL "7.8.0")
+  set(OSM2PGR_HAS_STREAM_TO TRUE)
+endif()
+
 set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_FILE_OFFSET_BITS=64")
 set (CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wall -Wconversion -pedantic -Wextra  -frounding-math -Wno-deprecated")
 
@@ -84,6 +89,10 @@ ADD_EXECUTABLE(osm2pgrouting ${osm2pgrouting_lib_SOURCES})
 TARGET_COMPILE_DEFINITIONS(osm2pgrouting PRIVATE
     OSM2PGROUTING_VERSION="${PROJECT_VERSION}"
     )
+
+if (OSM2PGR_HAS_STREAM_TO)
+  TARGET_COMPILE_DEFINITIONS(osm2pgrouting PRIVATE OSM2PGR_HAS_STREAM_TO=1)
+endif()
 
 TARGET_LINK_LIBRARIES(osm2pgrouting
     ${PQXX_LIBRARIES}
