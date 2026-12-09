@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_CONFIGURATIONPARSERCALLBACK_H_
-#define SRC_CONFIGURATIONPARSERCALLBACK_H_
+#ifndef SRC_CONFIGURATIONPARSERCALLBACK_HPP_
+#define SRC_CONFIGURATIONPARSERCALLBACK_HPP_
 #pragma once
 
 #ifdef BOOST_NO_CXX11_NULLPTR
@@ -62,4 +62,4 @@ class ConfigurationParserCallback : public xml::XMLParserCallback {
 
 }  // namespace osm2pgr
 
-#endif  // SRC_CONFIGURATIONPARSERCALLBACK_H_
+#endif  // SRC_CONFIGURATIONPARSERCALLBACK_HPP_

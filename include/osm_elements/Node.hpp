@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_NODE_H_
-#define SRC_NODE_H_
+#ifndef SRC_NODE_HPP_
+#define SRC_NODE_HPP_
 #pragma once
 
 #include <boost/lexical_cast.hpp>
@@ -102,4 +102,4 @@ class Node : public Element {
 
 
 }  // end namespace osm2pgr
-#endif  // SRC_NODE_H_
+#endif  // SRC_NODE_HPP_

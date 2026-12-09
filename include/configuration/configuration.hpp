@@ -17,8 +17,8 @@
  *   Free Software Foundation, Inc.,                                       *
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
-#ifndef SRC_CONFIGURATION_H_
-#define SRC_CONFIGURATION_H_
+#ifndef SRC_CONFIGURATION_HPP_
+#define SRC_CONFIGURATION_HPP_
 
 #include <string>
 #include <map>
@@ -93,7 +93,7 @@ class Configuration {
 
 
 }  // end namespace osm2pgr
-#endif  // SRC_CONFIGURATION_H_
+#endif  // SRC_CONFIGURATION_HPP_
 
 
 

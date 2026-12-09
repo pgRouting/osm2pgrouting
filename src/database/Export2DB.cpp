@@ -92,6 +92,15 @@ exec_or_warn(pqxx::work &Xaction, const std::string &sql) {
 }
 
 
+/*
+ * Thrown when the rows themselves are rejected while copying them into the
+ * staging table. Only this error makes export_osm() split the batch.
+ */
+struct copy_failed : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+
 Export2DB::Export2DB(const  po::variables_map &vm, const std::string &connection) :
     m_vm(vm),
     conninf(connection),
@@ -309,7 +318,10 @@ Export2DB::export_osm(
 #else
         insert_rows_copy(table, values);
 #endif
-    } catch (const std::exception &e) {
+    } catch (const copy_failed &e) {
+        /*
+         * Some rows were rejected: split the batch to isolate them.
+         */
         std::cerr <<  "\n" << e.what() << std::endl;
         std::cerr << "While exporting to " << table.addSchema() << " TODO insert one by one skip the guilty one\n";
 
@@ -325,6 +337,13 @@ Export2DB::export_osm(
         std::vector<std::vector<std::string>> second(values.begin() + inc, values.end());
         export_osm(first, table);
         export_osm(second, table);
+    } catch (const std::exception &e) {
+        /*
+         * Not caused by the rows (e.g. a lost connection): splitting would
+         * only repeat the same error.
+         */
+        std::cerr <<  "\n" << e.what() << std::endl;
+        std::cerr << "While exporting to " << table.addSchema() << "\n";
     }
 }
 
@@ -343,12 +362,18 @@ Export2DB::insert_rows_stream(
     Xaction.exec(create_sql);
 
     pqxx::stream_to stream =
-        pqxx::stream_to::table(Xaction, temp_table, columns);
+        pqxx::stream_to::raw_table(Xaction, temp_table, comma_separated(columns));
 
-    for (const auto &row : rows) {
-        stream << to_stream_row(row);
+    try {
+        for (const auto &row : rows) {
+            stream << to_stream_row(row);
+        }
+        stream.complete();
+    } catch (const pqxx::broken_connection &) {
+        throw;
+    } catch (const std::exception &e) {
+        throw copy_failed(e.what());
     }
-    stream.complete();
 
     auto post_process = m_tables.post_process(table);
     if (!post_process.empty()) {
@@ -374,6 +399,8 @@ Export2DB::insert_rows_copy(
     pqxx::work Xaction(db_con);
     PGconn *mycon = PQconnectdb(conninf.c_str());
 
+    // remove staging rows left by a previous failed attempt
+    PQclear(PQexec(mycon, ("DROP TABLE IF EXISTS " + temp_table).c_str()));
     PGresult *res = PQexec(mycon, create_sql.c_str());
     res = PQexec(mycon, copy_sql.c_str());
     if (res) {};
@@ -388,7 +415,7 @@ Export2DB::insert_rows_copy(
         Xaction.exec("DROP TABLE " + temp_table);
         PQfinish(mycon);
         Xaction.commit();
-        throw std::runtime_error("COPY into " + temp_table + " failed");
+        throw copy_failed("COPY into " + temp_table + " failed");
     }
 
     PQfinish(mycon);
@@ -525,7 +552,7 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
             Xaction.exec(create_sql);
 
             pqxx::stream_to stream =
-                pqxx::stream_to::table(Xaction, temp_table, columns);
+                pqxx::stream_to::raw_table(Xaction, temp_table, ways_columns);
 #else
             std::string copy_sql(
                     "COPY " + temp_table + " (" + ways_columns + ") FROM STDIN");

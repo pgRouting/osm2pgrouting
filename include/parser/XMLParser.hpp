@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_XMLPARSER_H_
-#define SRC_XMLPARSER_H_
+#ifndef SRC_XMLPARSER_HPP_
+#define SRC_XMLPARSER_HPP_
 
 #include <expat.h>
 
@@ -81,4 +81,4 @@ class XMLParser {
 };
 
 }  // end namespace xml
-#endif  //  SRC_XMLPARSER_H_
+#endif  //  SRC_XMLPARSER_HPP_

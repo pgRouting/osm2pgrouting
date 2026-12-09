@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_OSMDOCUMENTPARSERCALLBACK_H_
-#define SRC_OSMDOCUMENTPARSERCALLBACK_H_
+#ifndef SRC_OSMDOCUMENTPARSERCALLBACK_HPP_
+#define SRC_OSMDOCUMENTPARSERCALLBACK_HPP_
 #pragma once
 
 #ifdef BOOST_NO_CXX11_NULLPTR
@@ -75,4 +75,4 @@ class OSMDocumentParserCallback :
 
 }  // end namespace osm2pgr
 
-#endif  // SRC_OSMDOCUMENTPARSERCALLBACK_H_
+#endif  // SRC_OSMDOCUMENTPARSERCALLBACK_HPP_

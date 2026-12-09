@@ -18,8 +18,8 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#ifndef SRC_PRINT_PROGRESS_H_
-#define SRC_PRINT_PROGRESS_H_
+#ifndef SRC_PRINT_PROGRESS_HPP_
+#define SRC_PRINT_PROGRESS_HPP_
 #pragma once
 
 
@@ -49,4 +49,4 @@ print_progress(T1 wantProgress, T2 currentProgress) {
         << " (" << static_cast<int>(100 * percent) << "%)"
         << " Total processed: " << currentProgress << std::flush;
 }
-#endif  // SRC_PRINT_PROGRESS_H_
+#endif  // SRC_PRINT_PROGRESS_HPP_
