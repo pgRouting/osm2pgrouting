@@ -18,10 +18,10 @@ Before you can use this tool for importing Openstreetmap data you need to instal
 1. postgresql
 2. postgis
 3. pgrouting
-4. boost
+4. boost >= 1.70
 5. expat
 5. libpqxx
-6. cmake
+6. cmake >= 3.22
 
 and to prepare a database.
 
@@ -68,7 +68,7 @@ CMAKE options:
 A cmake with custom options might look something like
 
 ```
-cmake -DBOOST_ROOT:PATH=/local/projects/rel-boost-1.58.0 \
+cmake -DBOOST_ROOT:PATH=/local/projects/rel-boost-1.74.0 \
     -DPOSTGRESQL_INCLUDE_DIR:PATH=/local/projects/rel-pg94/include  -Bbuild
 ```
 
