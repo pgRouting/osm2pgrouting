@@ -40,7 +40,10 @@ Tables::configuration_config() const {
             m_vm["schema"].as<std::string>(),
 
             /* full name */
-            "configuration",
+            std::string(
+                m_vm["prefix"].as<std::string>()
+                + "configuration"
+                + m_vm["suffix"].as<std::string>()),
 
             /* standard column creation string */
             std::string(
