@@ -72,6 +72,26 @@ to_stream_row(const std::vector<std::string> &values) {
 #endif
 
 
+/*
+ * Execute one statement inside the current transaction, isolating its failure
+ * with a savepoint so the rest of the transaction can continue.
+ */
+static
+void
+exec_or_warn(pqxx::work &Xaction, const std::string &sql) {
+    Xaction.exec("SAVEPOINT stmt");
+    try {
+        Xaction.exec(sql);
+        Xaction.exec("RELEASE SAVEPOINT stmt");
+    } catch (const std::exception &e) {
+        Xaction.exec("ROLLBACK TO SAVEPOINT stmt");
+        Xaction.exec("RELEASE SAVEPOINT stmt");
+        std::cout << "\nWARNING: " << e.what() << std::endl;
+        std::cout << sql << "\n";
+    }
+}
+
+
 Export2DB::Export2DB(const  po::variables_map &vm, const std::string &connection) :
     m_vm(vm),
     conninf(connection),
@@ -686,33 +706,51 @@ Export2DB::execute(const std::string sql) const {
  */
 void Export2DB::createFKeys() const {
     /*
-     * configuration:
+     * Indexes and uniqueness constraints (2.3.4): created in one transaction.
+     * Each statement is isolated with a savepoint so a failure only skips that
+     * statement, preserving the old per-statement error handling.
      */
-    execute(configuration().primary_key("id"));
-    execute(configuration().unique("tag_id"));
+    try {
+        pqxx::connection db_conn(conninf);
+        pqxx::work Xaction(db_conn);
+
+        /*
+         * configuration:
+         */
+        exec_or_warn(Xaction, configuration().primary_key("id"));
+        exec_or_warn(Xaction, configuration().unique("tag_id"));
+
+        /*
+         * vertices
+         */
+        exec_or_warn(Xaction, vertices().unique("osm_id"));
+        exec_or_warn(Xaction, vertices().gist_index());
+
+        /*
+         * Ways
+         */
+        exec_or_warn(Xaction, ways().gist_index());
+
+        /*
+         * ponitsOfInterest
+         */
+        exec_or_warn(Xaction, pois().primary_key("pid"));
+        exec_or_warn(Xaction, pois().gist_index());
+        exec_or_warn(Xaction, pois().unique("osm_id"));
+
+        Xaction.commit();
+    } catch (const std::exception &e) {
+        std::cout << "\nWARNING: " << e.what() << std::endl;
+    }
 
     /*
-     * vertices
-     */
-    execute(vertices().unique("osm_id"));
-    execute(vertices().gist_index());
-
-    /*
-     * Ways
+     * Foreign keys (2.3.5): still created one per statement.
      */
     execute(ways().foreign_key("source", vertices(), "id"));
     execute(ways().foreign_key("target", vertices(), "id"));
     execute(ways().foreign_key("source_osm", vertices(), "osm_id"));
     execute(ways().foreign_key("target_osm", vertices(), "osm_id"));
     execute(ways().foreign_key("tag_id", configuration(), "tag_id"));
-    execute(ways().gist_index());
-
-    /*
-     * ponitsOfInterest
-     */
-    execute(pois().primary_key("pid"));
-    execute(pois().gist_index());
-    execute(pois().unique("osm_id"));
 }
 
 
