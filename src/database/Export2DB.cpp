@@ -399,6 +399,8 @@ Export2DB::insert_rows_copy(
     pqxx::work Xaction(db_con);
     PGconn *mycon = PQconnectdb(conninf.c_str());
 
+    // remove staging rows left by a previous failed attempt
+    PQclear(PQexec(mycon, ("DROP TABLE IF EXISTS " + temp_table).c_str()));
     PGresult *res = PQexec(mycon, create_sql.c_str());
     res = PQexec(mycon, copy_sql.c_str());
     if (res) {};
