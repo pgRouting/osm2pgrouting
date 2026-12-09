@@ -343,7 +343,7 @@ Export2DB::insert_rows_stream(
     Xaction.exec(create_sql);
 
     pqxx::stream_to stream =
-        pqxx::stream_to::table(Xaction, temp_table, columns);
+        pqxx::stream_to::raw_table(Xaction, temp_table, comma_separated(columns));
 
     for (const auto &row : rows) {
         stream << to_stream_row(row);
@@ -525,7 +525,7 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
             Xaction.exec(create_sql);
 
             pqxx::stream_to stream =
-                pqxx::stream_to::table(Xaction, temp_table, columns);
+                pqxx::stream_to::raw_table(Xaction, temp_table, ways_columns);
 #else
             std::string copy_sql(
                     "COPY " + temp_table + " (" + ways_columns + ") FROM STDIN");
