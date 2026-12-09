@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_PROG_OPTIONS_H_
-#define SRC_PROG_OPTIONS_H_
+#ifndef SRC_PROG_OPTIONS_HPP_
+#define SRC_PROG_OPTIONS_HPP_
 
 #include <boost/config.hpp>
 #include <boost/program_options.hpp>
@@ -32,4 +32,4 @@ using namespace std;
 void get_option_description(po::options_description &od_desc);
 void process_command_line(po::variables_map &vm);
 
-#endif  // SRC_PROG_OPTIONS_H_
+#endif  // SRC_PROG_OPTIONS_HPP_

@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_EXPORT2DB_H_
-#define SRC_EXPORT2DB_H_
+#ifndef SRC_EXPORT2DB_HPP_
+#define SRC_EXPORT2DB_HPP_
 
 #include <pqxx/pqxx>
 #include <libpq-fe.h>
@@ -165,4 +165,4 @@ class Export2DB {
 };
 }  // namespace osm2pgr
 
-#endif  // SRC_EXPORT2DB_H_
+#endif  // SRC_EXPORT2DB_HPP_

@@ -18,8 +18,8 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#ifndef SRC_CLASS_H_
-#define SRC_CLASS_H_
+#ifndef SRC_CLASS_HPP_
+#define SRC_CLASS_HPP_
 
 #include <boost/lexical_cast.hpp>
 #include <osm_elements/osm_element.hpp>
@@ -48,4 +48,4 @@ class Tag_value : public Element {
 
 
 }  // end namespace osm2pgr
-#endif  // SRC_CLASS_H_
+#endif  // SRC_CLASS_HPP_

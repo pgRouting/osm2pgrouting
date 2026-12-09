@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_TYPE_H_
-#define SRC_TYPE_H_
+#ifndef SRC_TYPE_HPP_
+#define SRC_TYPE_HPP_
 
 #include <map>
 #include <cstdint>
@@ -60,4 +60,4 @@ class Tag_key : Element {
 };
 
 }  // namespace osm2pgr
-#endif  // SRC_TYPE_H_
+#endif  // SRC_TYPE_HPP_

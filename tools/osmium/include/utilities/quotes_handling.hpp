@@ -22,8 +22,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
 /*! @file */
 
-#ifndef TOOLS_OSMIUM_INCLUDE_UTILITIES_QUOTES_HANDLING_H_
-#define TOOLS_OSMIUM_INCLUDE_UTILITIES_QUOTES_HANDLING_H_
+#ifndef TOOLS_OSMIUM_INCLUDE_UTILITIES_QUOTES_HANDLING_HPP_
+#define TOOLS_OSMIUM_INCLUDE_UTILITIES_QUOTES_HANDLING_HPP_
 
 #include <string>
 #include <sstream>
@@ -37,4 +37,4 @@ pg_null(const std::ostringstream &original);
 std::string
 pg_null_array(const std::ostringstream &original);
 
-#endif  // TOOLS_OSMIUM_INCLUDE_UTILITIES_QUOTES_HANDLING_H_
+#endif  // TOOLS_OSMIUM_INCLUDE_UTILITIES_QUOTES_HANDLING_HPP_

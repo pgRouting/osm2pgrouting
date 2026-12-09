@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_OSM_ELEMENT_H_
-#define SRC_OSM_ELEMENT_H_
+#ifndef SRC_OSM_ELEMENT_HPP_
+#define SRC_OSM_ELEMENT_HPP_
 #pragma once
 
 #include <string>
@@ -102,4 +102,4 @@ class Element {
 
 
 }  // namespace osm2pgr
-#endif  // SRC_OSM_ELEMENT_H_
+#endif  // SRC_OSM_ELEMENT_HPP_

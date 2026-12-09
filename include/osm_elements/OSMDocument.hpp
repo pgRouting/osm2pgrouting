@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_OSMDOCUMENT_H_
-#define SRC_OSMDOCUMENT_H_
+#ifndef SRC_OSMDOCUMENT_HPP_
+#define SRC_OSMDOCUMENT_HPP_
 
 #include <iostream>
 #include <map>
@@ -158,4 +158,4 @@ class OSMDocument {
 };
 
 }  // end namespace osm2pgr
-#endif  // SRC_OSMDOCUMENT_H_
+#endif  // SRC_OSMDOCUMENT_HPP_

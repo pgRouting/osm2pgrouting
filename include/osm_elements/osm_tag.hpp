@@ -19,8 +19,8 @@
  ***************************************************************************/
 
 
-#ifndef SRC_OSM_TAG_H_
-#define SRC_OSM_TAG_H_
+#ifndef SRC_OSM_TAG_HPP_
+#define SRC_OSM_TAG_HPP_
 #pragma once
 
 #include <boost/lexical_cast.hpp>
@@ -75,4 +75,4 @@ class Tag {
 
 
 }  // end namespace osm2pgr
-#endif  // SRC_OSM_TAG_H_
+#endif  // SRC_OSM_TAG_HPP_
