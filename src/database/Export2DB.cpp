@@ -706,9 +706,10 @@ Export2DB::execute(const std::string sql) const {
  */
 void Export2DB::createFKeys() const {
     /*
-     * Indexes and uniqueness constraints (2.3.4): created in one transaction.
-     * Each statement is isolated with a savepoint so a failure only skips that
-     * statement, preserving the old per-statement error handling.
+     * Indexes, uniqueness constraints and foreign keys are created in one
+     * transaction. Each statement is isolated with a savepoint so a failure
+     * only skips that statement, preserving the old per-statement error
+     * handling.
      */
     try {
         pqxx::connection db_conn(conninf);
@@ -729,6 +730,11 @@ void Export2DB::createFKeys() const {
         /*
          * Ways
          */
+        exec_or_warn(Xaction, ways().foreign_key("source", vertices(), "id"));
+        exec_or_warn(Xaction, ways().foreign_key("target", vertices(), "id"));
+        exec_or_warn(Xaction, ways().foreign_key("source_osm", vertices(), "osm_id"));
+        exec_or_warn(Xaction, ways().foreign_key("target_osm", vertices(), "osm_id"));
+        exec_or_warn(Xaction, ways().foreign_key("tag_id", configuration(), "tag_id"));
         exec_or_warn(Xaction, ways().gist_index());
 
         /*
@@ -742,15 +748,6 @@ void Export2DB::createFKeys() const {
     } catch (const std::exception &e) {
         std::cout << "\nWARNING: " << e.what() << std::endl;
     }
-
-    /*
-     * Foreign keys (2.3.5): still created one per statement.
-     */
-    execute(ways().foreign_key("source", vertices(), "id"));
-    execute(ways().foreign_key("target", vertices(), "id"));
-    execute(ways().foreign_key("source_osm", vertices(), "osm_id"));
-    execute(ways().foreign_key("target_osm", vertices(), "osm_id"));
-    execute(ways().foreign_key("tag_id", configuration(), "tag_id"));
 }
 
 
