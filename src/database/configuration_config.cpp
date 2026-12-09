@@ -19,8 +19,8 @@
 
 
 #include "boost/lexical_cast.hpp"
-#include "database/table_management.h"
-#include "utilities/utilities.h"
+#include "database/table_management.hpp"
+#include "utilities/utilities.hpp"
 
 namespace osm2pgr {
 
@@ -40,7 +40,10 @@ Tables::configuration_config() const {
             m_vm["schema"].as<std::string>(),
 
             /* full name */
-            "configuration",
+            std::string(
+                m_vm["prefix"].as<std::string>()
+                + "configuration"
+                + m_vm["suffix"].as<std::string>()),
 
             /* standard column creation string */
             std::string(

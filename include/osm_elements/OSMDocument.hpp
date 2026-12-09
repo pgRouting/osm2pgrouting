@@ -19,16 +19,16 @@
  ***************************************************************************/
 
 
-#ifndef SRC_OSMDOCUMENT_H_
-#define SRC_OSMDOCUMENT_H_
+#ifndef SRC_OSMDOCUMENT_HPP_
+#define SRC_OSMDOCUMENT_HPP_
 
 #include <iostream>
 #include <map>
 #include <vector>
-#include "utilities/utilities.h"
-#include "configuration/configuration.h"
-#include "utilities/prog_options.h"
-#include "database/Export2DB.h"
+#include "utilities/utilities.hpp"
+#include "configuration/configuration.hpp"
+#include "utilities/prog_options.hpp"
+#include "database/Export2DB.hpp"
 
 namespace osm2pgr {
 
@@ -158,4 +158,4 @@ class OSMDocument {
 };
 
 }  // end namespace osm2pgr
-#endif  // SRC_OSMDOCUMENT_H_
+#endif  // SRC_OSMDOCUMENT_HPP_

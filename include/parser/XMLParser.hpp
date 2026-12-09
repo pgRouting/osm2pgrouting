@@ -19,60 +19,66 @@
  ***************************************************************************/
 
 
-#ifndef SRC_OSM_TAG_H_
-#define SRC_OSM_TAG_H_
-#pragma once
+#ifndef SRC_XMLPARSER_HPP_
+#define SRC_XMLPARSER_HPP_
 
-#include <boost/lexical_cast.hpp>
-#include <cstdint>
-#include <string>
-#include <map>
+#include <expat.h>
 
 
-namespace osm2pgr {
-
+namespace xml {
 
 /**
-  @code
-  <tag k="highway" v="crossing"/>
-  <tag k="exit_to" v="OR 217;Tigard;Salem"/>
-  <tag k="highway" v="motorway_junction"/>
-  <tag k="ref" v="69A"/>
-  <tag k="name" v="Southwest Park &amp; Market"/>
-  <tag k="public_transport" v="stop_position"/>
-  <tag k="railway" v="tram_stop"/>
-  <tag k="ref" v="11011"/>
-  <tag k="tram" v="yes"/>
-  <tag k="highway" v="turning_circle"/>
-
-  @endcode
-  */
-
-class Tag {
+    Callback to be used with XMLParser
+ */
+class XMLParserCallback {
  public:
-     Tag() = default;
-     Tag(const Tag&) = default;
-     /**
-      *    Constructor
-      *    @param atts attributes pointer returned by the XML parser
-      */
-     explicit Tag(const char **atts);
-     Tag(const std::string &k, const std::string &v) {
-         m_key = k;
-         m_value = v;
-     }
+  // !  Constructor_
+  XMLParserCallback() {}
+  // ! Destructor
+  virtual ~XMLParserCallback() {}
 
-     inline std::string key() const {return m_key;}
-     inline std::string value() const {return m_value;}
-     friend std::ostream& operator<<(std::ostream &os, const Tag& tag);
+  /**
+    Implement to construct an element with the given name,
+    call back for parser event "start element"
 
- private:
-     // ! key
-     std::string m_key;
-     // ! value
-     std::string m_value;
+    \param name  [IN]  element name
+    \param atts  [IN]  the attributes
+   */
+    virtual void StartElement(const char *name, const char** atts) = 0;
+
+  /**
+    Implement to process parser event "end element"
+    */
+    virtual void EndElement(const char *elementName) = 0;
 };
 
+/**
+  XML-Parser based on expat library by
+  James Clark http://www.jclark.com/xml/expat.html.
 
-}  // end namespace osm2pgr
-#endif  // SRC_OSM_TAG_H_
+  Fast, event driven, non-validating parser
+
+  Dependencies:
+  - link with xmlparse.lib
+  - uses xmlparse.dll
+*/
+class XMLParser {
+ public:
+  //! Constructor
+    XMLParser() {}
+    //! Destructor
+    virtual ~XMLParser() {}
+
+  /**
+    Parse a file from the file system-
+
+    \param rCallback [IN] the parser callback
+    \param chFileName [IN] name of the file to be parsed
+
+    \return 0: everything ok, 1: file not found, 2: parsing error
+   */
+    int Parse(XMLParserCallback& rCallback, const char* chFileName);
+};
+
+}  // end namespace xml
+#endif  //  SRC_XMLPARSER_HPP_

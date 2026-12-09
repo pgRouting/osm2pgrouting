@@ -1,3 +1,10 @@
+osm2pgRouting 3.0.1
+
+* cmake >= 3.22
+* boost >= 1.70
+* With `--prefix`/`--suffix`, the configuration table now gets the prefix and suffix too
+  (e.g. `pr_configuration`). Existing databases that use them need `--clean`.
+
 osm2pgRouting 3.0.0
 
 * cmake >= 3.12

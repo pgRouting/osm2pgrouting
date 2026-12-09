@@ -1,5 +1,5 @@
 
-cmake_minimum_required(VERSION 3.12 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.22 FATAL_ERROR)
 
 
 if ( ${CMAKE_SOURCE_DIR} STREQUAL ${CMAKE_BINARY_DIR} )
@@ -31,6 +31,9 @@ FILE(GLOB osm2pgrouting_lib_SOURCES "${CMAKE_SOURCE_DIR}/src/*/*.cpp")
 # Boost
 #---------------------------------------------
 #---------------------------------------------
+if (POLICY CMP0167)
+  cmake_policy(SET CMP0167 NEW)
+endif()
 find_package(Boost ${BOOST_MINIMUM_VERSION} REQUIRED COMPONENTS program_options)
 if (NOT Boost_VERSION_MACRO)
   set(Boost_VERSION_MACRO ${Boost_VERSION})
@@ -48,6 +51,11 @@ elseif (PQXX_VERSION VERSION_GREATER_EQUAL "7.0.0")
 else()
   add_definitions(-DPQXX_DISCONNECT)
   set(CMAKE_CXX_STANDARD 14)
+endif()
+
+# pqxx::stream_to (bulk inserts) is available in libpqxx 7.8 and newer
+if (PQXX_VERSION VERSION_GREATER_EQUAL "7.8.0")
+  set(OSM2PGR_HAS_STREAM_TO TRUE)
 endif()
 
 set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_FILE_OFFSET_BITS=64")
@@ -70,7 +78,7 @@ message(STATUS "POSTGRESQL_INCLUDE_DIR: ${POSTGRESQL_INCLUDE_DIR}")
 message(STATUS "EXPAT_INCLUDE_DIRS: ${EXPAT_INCLUDE_DIRS}")
 message(STATUS "Boost_INCLUDE_DIRS: ${Boost_INCLUDE_DIRS}")
 message(STATUS "POSTGRESQL_LIBRARIES: ${POSTGRESQL_LIBRARIES}")
-message(STATUS "Boost_LIBRARIES: ${boost_LIBRARIES}")
+message(STATUS "Boost_LIBRARIES: ${Boost_LIBRARIES}")
 message(STATUS "PQXX_LIBRARIES: ${PQXX_LIBRARIES}")
 
 INCLUDE_DIRECTORIES(src
@@ -84,6 +92,10 @@ ADD_EXECUTABLE(osm2pgrouting ${osm2pgrouting_lib_SOURCES})
 TARGET_COMPILE_DEFINITIONS(osm2pgrouting PRIVATE
     OSM2PGROUTING_VERSION="${PROJECT_VERSION}"
     )
+
+if (OSM2PGR_HAS_STREAM_TO)
+  TARGET_COMPILE_DEFINITIONS(osm2pgrouting PRIVATE OSM2PGR_HAS_STREAM_TO=1)
+endif()
 
 TARGET_LINK_LIBRARIES(osm2pgrouting
     ${PQXX_LIBRARIES}

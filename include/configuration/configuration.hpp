@@ -17,15 +17,15 @@
  *   Free Software Foundation, Inc.,                                       *
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
-#ifndef SRC_CONFIGURATION_H_
-#define SRC_CONFIGURATION_H_
+#ifndef SRC_CONFIGURATION_HPP_
+#define SRC_CONFIGURATION_HPP_
 
 #include <string>
 #include <map>
 #include <boost/lexical_cast.hpp>
-#include "configuration/tag_key.h"
-#include "configuration/tag_value.h"
-#include "osm_elements/osm_tag.h"
+#include "configuration/tag_key.hpp"
+#include "configuration/tag_value.hpp"
+#include "osm_elements/osm_tag.hpp"
 
 namespace osm2pgr {
 class Configuration {
@@ -93,7 +93,7 @@ class Configuration {
 
 
 }  // end namespace osm2pgr
-#endif  // SRC_CONFIGURATION_H_
+#endif  // SRC_CONFIGURATION_HPP_
 
 
 

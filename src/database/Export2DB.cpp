@@ -19,19 +19,24 @@
  ***************************************************************************/
 
 
-#include "database/Export2DB.h"
-#include "database/table_management.h"
+#include "database/Export2DB.hpp"
+#include "database/table_management.hpp"
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+#include <optional>
+#endif
 
 #include <unistd.h>
 
 #include <iostream>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
-#include "utilities/print_progress.h"
-#include "utilities/prog_options.h"
-#include "utilities/utilities.h"
+#include "utilities/print_progress.hpp"
+#include "utilities/prog_options.hpp"
+#include "utilities/utilities.hpp"
 
 #include "boost/algorithm/string/replace.hpp"
 
@@ -44,6 +49,56 @@ std::string
 TO_STR(const T &x) {
     return  boost::lexical_cast<std::string>(x);
 }
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+/*
+ * Convert a row of raw values into a form accepted by pqxx::stream_to.
+ * Empty values are treated as SQL NULL, preserving the previous COPY behaviour.
+ */
+static
+std::vector<std::optional<std::string>>
+to_stream_row(const std::vector<std::string> &values) {
+    std::vector<std::optional<std::string>> fields;
+    fields.reserve(values.size());
+    for (const auto &field : values) {
+        if (field.empty()) {
+            fields.emplace_back();
+        } else {
+            fields.emplace_back(field);
+        }
+    }
+    return fields;
+}
+#endif
+
+
+/*
+ * Execute one statement inside the current transaction, isolating its failure
+ * with a savepoint so the rest of the transaction can continue.
+ */
+static
+void
+exec_or_warn(pqxx::work &Xaction, const std::string &sql) {
+    Xaction.exec("SAVEPOINT stmt");
+    try {
+        Xaction.exec(sql);
+        Xaction.exec("RELEASE SAVEPOINT stmt");
+    } catch (const std::exception &e) {
+        Xaction.exec("ROLLBACK TO SAVEPOINT stmt");
+        Xaction.exec("RELEASE SAVEPOINT stmt");
+        std::cout << "\nWARNING: " << e.what() << std::endl;
+        std::cout << sql << "\n";
+    }
+}
+
+
+/*
+ * Thrown when the rows themselves are rejected while copying them into the
+ * staging table. Only this error makes export_osm() split the batch.
+ */
+struct copy_failed : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 
 
 Export2DB::Export2DB(const  po::variables_map &vm, const std::string &connection) :
@@ -112,17 +167,14 @@ Export2DB::install_postGIS() const {
 // /////////////////////
 
 
-bool Export2DB::exists(const std::string &table) const {
-    try {
-        pqxx::connection db_conn(conninf);
-        pqxx::work Xaction(db_conn);
-
-        Xaction.exec(std::string("SELECT '") + table + "'::regclass");
-        std::cout << "TABLE: " << vertices().addSchema() << " already exists.\n";
-        return true;
-    } catch (const std::exception &e) {
-        return false;
+bool
+Export2DB::exists(pqxx::work &Xaction, const std::string &table) const {
+    auto result = Xaction.exec(
+            "SELECT to_regclass('" + table + "') IS NOT NULL");
+    if (result[0][0].as<bool>()) {
+        std::cout << "TABLE: " << table << " already exists.\n";
     }
+    return result[0][0].as<bool>();
 }
 
 
@@ -132,33 +184,32 @@ void Export2DB::createTables() const {
         pqxx::connection db_conn(conninf);
         pqxx::work Xaction(db_conn);
 
-        if (!exists(vertices().addSchema())) {
+        if (!exists(Xaction, vertices().addSchema())) {
             Xaction.exec(vertices().create());
             std::cout << "TABLE: " << vertices().addSchema() << " created ... OK.\n";
         }
 
-        if (!exists(ways().addSchema())) {
+        if (!exists(Xaction, ways().addSchema())) {
             Xaction.exec(ways().create());
             Xaction.exec("CREATE INDEX ON "+ ways().addSchema() + "  USING btree (source)");
             Xaction.exec("CREATE INDEX ON "+ ways().addSchema() + "  USING btree (target)");
             std::cout << "TABLE: " << ways().addSchema() << " created ... OK.\n";
         }
 
-        if (!exists(pois().addSchema())) {
+        if (!exists(Xaction, pois().addSchema())) {
             Xaction.exec(pois().create());
             std::cout << "TABLE: " << pois().addSchema() << " created ... OK.\n";
         }
 
-        if (!exists(configuration().addSchema())) {
+        if (!exists(Xaction, configuration().addSchema())) {
             Xaction.exec(configuration().create());
             std::cout << "TABLE: " << configuration().addSchema() << " created ... OK.\n";
         }
 
-
         Xaction.commit();
     } catch (const std::exception &e) {
         std::cerr <<  "\n" << e.what() << std::endl;
-        std::cerr <<  "FATAL ERROR: could not routing tables" << std::endl;
+        std::cerr <<  "FATAL ERROR: could not create routing tables" << std::endl;
         exit(1);
     }
 
@@ -166,25 +217,26 @@ void Export2DB::createTables() const {
         try {
             pqxx::connection db_conn(conninf);
             pqxx::work Xaction(db_conn);
+
             /*
              * optional tables
              */
-            if (!exists(osm_nodes().addSchema())) {
+            if (!exists(Xaction, osm_nodes().addSchema())) {
                 Xaction.exec(osm_nodes().create());
                 std::cout << "TABLE: " << osm_nodes().addSchema() << " created ... OK.\n";
             }
 
-            if (!exists(osm_ways().addSchema())) {
+            if (!exists(Xaction, osm_ways().addSchema())) {
                 Xaction.exec(osm_ways().create());
                 std::cout << "TABLE: " << osm_ways().addSchema() << " created ... OK.\n";
             }
 
-            if (!exists(osm_relations().addSchema())) {
+            if (!exists(Xaction, osm_relations().addSchema())) {
                 Xaction.exec(osm_relations().create());
                 std::cout << "TABLE: " << osm_relations().addSchema() << " created ... OK.\n";
-        }
+            }
 
-        Xaction.commit();
+            Xaction.commit();
         } catch (const std::exception &e) {
             std::cerr <<  "\n" << e.what() << std::endl;
             std::cerr <<  "WARNING: could not create osm-*  tables" << std::endl;
@@ -243,10 +295,10 @@ Export2DB::export_configuration(const std::map<std::string, Tag_key>& items) con
 
     auto osm_table = m_tables.get_table("configuration");
 
-    std::vector<std::string> values;
+    std::vector<std::vector<std::string>> values;
 
     for (const auto &item : items) {
-        auto row = item.second.values(osm_table.columns());
+        auto row = item.second.rows(osm_table.columns());
         values.insert(values.end(), row.begin(), row.end());
     }
 
@@ -256,69 +308,125 @@ Export2DB::export_configuration(const std::map<std::string, Tag_key>& items) con
 
 void
 Export2DB::export_osm(
-        const std::vector<std::string> &values,
+        const std::vector<std::vector<std::string>> &values,
         const Table &table) const {
     if (values.empty()) return;
 
+    try {
+#ifdef OSM2PGR_HAS_STREAM_TO
+        insert_rows_stream(table, values);
+#else
+        insert_rows_copy(table, values);
+#endif
+    } catch (const copy_failed &e) {
+        /*
+         * Some rows were rejected: split the batch to isolate them.
+         */
+        std::cerr <<  "\n" << e.what() << std::endl;
+        std::cerr << "While exporting to " << table.addSchema() << " TODO insert one by one skip the guilty one\n";
+
+        if (values.size() < 2) {
+            for (const auto &row : values) {
+                std::cout << "\n*****ERROR HERE:\n" << tab_separated(row) << "\n******";
+            }
+            return;
+        }
+
+        const int64_t inc = values.size() / 2;
+        std::vector<std::vector<std::string>> first(values.begin(), values.begin() + inc);
+        std::vector<std::vector<std::string>> second(values.begin() + inc, values.end());
+        export_osm(first, table);
+        export_osm(second, table);
+    } catch (const std::exception &e) {
+        /*
+         * Not caused by the rows (e.g. a lost connection): splitting would
+         * only repeat the same error.
+         */
+        std::cerr <<  "\n" << e.what() << std::endl;
+        std::cerr << "While exporting to " << table.addSchema() << "\n";
+    }
+}
+
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+void
+Export2DB::insert_rows_stream(
+        const Table &table,
+        const std::vector<std::vector<std::string>> &rows) const {
     auto columns = table.columns();
     std::string temp_table(table.temp_name());
     auto create_sql = table.tmp_create();
-    std::string copy_sql( "COPY " + temp_table + " (" + comma_separated(columns) + ") FROM STDIN");
 
-#if 0
-    std::cout << "\n" << create_sql;
-    std::cout << "\n" << copy_sql;
+    pqxx::connection db_con(conninf);
+    pqxx::work Xaction(db_con);
+    Xaction.exec(create_sql);
 
-#endif
+    pqxx::stream_to stream =
+        pqxx::stream_to::raw_table(Xaction, temp_table, comma_separated(columns));
 
     try {
-
-
-        pqxx::connection db_con(conninf);
-        pqxx::work Xaction(db_con);
-        PGconn *mycon = PQconnectdb(conninf.c_str());
-
-        PGresult *res = PQexec(mycon, create_sql.c_str());
-        res = PQexec(mycon, copy_sql.c_str());
-        if (res) {};
-
-        for (auto it = values.begin(); it != values.end(); ++it) {
-            auto str = *it;
-
-            PQputline(mycon, str.c_str());
+        for (const auto &row : rows) {
+            stream << to_stream_row(row);
         }
-
-        PQputline(mycon, "\\.\n");
-
-        if (PQendcopy(mycon) != 0) {
-            Xaction.exec("DROP TABLE " + temp_table);
-            PQfinish(mycon);
-            Xaction.commit();
-
-            if (values.size() < 2) {
-                for (const auto &v : values) {
-                std::cout << "\n*****ERROR HERE:\n" << v << "\n******";
-                }
-                return;
-            }
-
-            const int64_t inc = values.size() / 2;
-            std::vector<std::string> first(values.begin(), values.begin() + inc);
-            std::vector<std::string> second(values.begin() + inc, values.end());
-            export_osm(first, table);
-            export_osm(second, table);
-            return;
-        };
-
-        PQfinish(mycon);
-        Xaction.exec(m_tables.post_process(table));
-        Xaction.exec("DROP TABLE " + temp_table);
-        Xaction.commit();
+        stream.complete();
+    } catch (const pqxx::broken_connection &) {
+        throw;
     } catch (const std::exception &e) {
-        std::cerr <<  "\n" << e.what() << std::endl;
-        std::cerr << "While exporting to " << table.addSchema() << " TODO insert one by one skip the guilty one\n";
+        throw copy_failed(e.what());
     }
+
+    auto post_process = m_tables.post_process(table);
+    if (!post_process.empty()) {
+        Xaction.exec(post_process);
+    }
+
+    Xaction.exec("DROP TABLE " + temp_table);
+    Xaction.commit();
 }
+#else
+void
+Export2DB::insert_rows_copy(
+        const Table &table,
+        const std::vector<std::vector<std::string>> &rows) const {
+    auto columns = table.columns();
+    std::string temp_table(table.temp_name());
+    auto create_sql = table.tmp_create();
+
+    std::string copy_sql(
+            "COPY " + temp_table + " (" + comma_separated(columns) + ") FROM STDIN");
+
+    pqxx::connection db_con(conninf);
+    pqxx::work Xaction(db_con);
+    PGconn *mycon = PQconnectdb(conninf.c_str());
+
+    // remove staging rows left by a previous failed attempt
+    PQclear(PQexec(mycon, ("DROP TABLE IF EXISTS " + temp_table).c_str()));
+    PGresult *res = PQexec(mycon, create_sql.c_str());
+    res = PQexec(mycon, copy_sql.c_str());
+    if (res) {};
+
+    for (const auto &row : rows) {
+        PQputline(mycon, tab_separated(row).c_str());
+    }
+
+    PQputline(mycon, "\\.\n");
+
+    if (PQendcopy(mycon) != 0) {
+        Xaction.exec("DROP TABLE " + temp_table);
+        PQfinish(mycon);
+        Xaction.commit();
+        throw copy_failed("COPY into " + temp_table + " failed");
+    }
+
+    PQfinish(mycon);
+    auto post_process = m_tables.post_process(table);
+    if (!post_process.empty()) {
+        Xaction.exec(post_process);
+    }
+    Xaction.exec("DROP TABLE " + temp_table);
+    Xaction.commit();
+}
+#endif
 
 
 
@@ -431,12 +539,8 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
     auto create_sql = table.tmp_create();
     auto temp_table(table.temp_name());
 
-    std::string copy_sql( "COPY " + temp_table + " (" + comma_separated(columns) + ") FROM STDIN");
-
-
     int64_t count = 0;
     size_t start = 0;
-    auto it = ways.begin();
 
     while (start < ways.size()) {
         auto limit = (start + chunck_size) < ways.size() ? start + chunck_size : ways.size();
@@ -444,17 +548,26 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
             pqxx::connection db_con(conninf);
             pqxx::work Xaction(db_con);
 
+#ifdef OSM2PGR_HAS_STREAM_TO
+            Xaction.exec(create_sql);
+
+            pqxx::stream_to stream =
+                pqxx::stream_to::raw_table(Xaction, temp_table, ways_columns);
+#else
+            std::string copy_sql(
+                    "COPY " + temp_table + " (" + ways_columns + ") FROM STDIN");
+
             PGconn *mycon = PQconnectdb(conninf.c_str());
             PGresult *res = PQexec(mycon, create_sql.c_str());
             res = PQexec(mycon, copy_sql.c_str());
             if (res) {};
+#endif
 
 
             for (auto i = start; i < limit; ++i) {
-                auto way = *it;
+                auto way = ways[i];
 
                 ++count;
-                ++it;
 
                 if (way.tag_config().key() == "" || way.tag_config().value() == "") continue;
 
@@ -495,12 +608,22 @@ void Export2DB::exportWays(const Ways &ways, const Configuration &config) const 
                         values.push_back(length);
 
                     values.push_back(way.name());
+
+#ifdef OSM2PGR_HAS_STREAM_TO
+                    stream << to_stream_row(values);
+#else
                     PQputline(mycon, tab_separated(values).c_str());
+#endif
                 }
             }
 
+#ifdef OSM2PGR_HAS_STREAM_TO
+            stream.complete();
+#else
             PQputline(mycon, "\\.\n");
             PQendcopy(mycon);
+            PQfinish(mycon);
+#endif
 
             print_progress(ways.size(), count);
             process_section(ways_columns, Xaction);
@@ -610,33 +733,48 @@ Export2DB::execute(const std::string sql) const {
  */
 void Export2DB::createFKeys() const {
     /*
-     * configuration:
+     * Indexes, uniqueness constraints and foreign keys are created in one
+     * transaction. Each statement is isolated with a savepoint so a failure
+     * only skips that statement, preserving the old per-statement error
+     * handling.
      */
-    execute(configuration().primary_key("id"));
-    execute(configuration().unique("tag_id"));
+    try {
+        pqxx::connection db_conn(conninf);
+        pqxx::work Xaction(db_conn);
 
-    /*
-     * vertices
-     */
-    execute(vertices().unique("osm_id"));
-    execute(vertices().gist_index());
+        /*
+         * configuration:
+         */
+        exec_or_warn(Xaction, configuration().primary_key("id"));
+        exec_or_warn(Xaction, configuration().unique("tag_id"));
 
-    /*
-     * Ways
-     */
-    execute(ways().foreign_key("source", vertices(), "id"));
-    execute(ways().foreign_key("target", vertices(), "id"));
-    execute(ways().foreign_key("source_osm", vertices(), "osm_id"));
-    execute(ways().foreign_key("target_osm", vertices(), "osm_id"));
-    execute(ways().foreign_key("tag_id", configuration(), "tag_id"));
-    execute(ways().gist_index());
+        /*
+         * vertices
+         */
+        exec_or_warn(Xaction, vertices().unique("osm_id"));
+        exec_or_warn(Xaction, vertices().gist_index());
 
-    /*
-     * ponitsOfInterest
-     */
-    execute(pois().primary_key("pid"));
-    execute(pois().gist_index());
-    execute(pois().unique("osm_id"));
+        /*
+         * Ways
+         */
+        exec_or_warn(Xaction, ways().foreign_key("source", vertices(), "id"));
+        exec_or_warn(Xaction, ways().foreign_key("target", vertices(), "id"));
+        exec_or_warn(Xaction, ways().foreign_key("source_osm", vertices(), "osm_id"));
+        exec_or_warn(Xaction, ways().foreign_key("target_osm", vertices(), "osm_id"));
+        exec_or_warn(Xaction, ways().foreign_key("tag_id", configuration(), "tag_id"));
+        exec_or_warn(Xaction, ways().gist_index());
+
+        /*
+         * ponitsOfInterest
+         */
+        exec_or_warn(Xaction, pois().primary_key("pid"));
+        exec_or_warn(Xaction, pois().gist_index());
+        exec_or_warn(Xaction, pois().unique("osm_id"));
+
+        Xaction.commit();
+    } catch (const std::exception &e) {
+        std::cout << "\nWARNING: " << e.what() << std::endl;
+    }
 }
 
 

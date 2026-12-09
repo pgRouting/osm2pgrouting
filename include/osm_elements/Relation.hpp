@@ -18,13 +18,13 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#ifndef SRC_RELATION_H_
-#define SRC_RELATION_H_
+#ifndef SRC_RELATION_HPP_
+#define SRC_RELATION_HPP_
 
 #include <vector>
 #include <map>
 #include <string>
-#include "./osm_element.h"
+#include "./osm_element.hpp"
 
 namespace osm2pgr {
 class Way;
@@ -79,4 +79,4 @@ class Relation : public Element{
 
 
 }  // end namespace osm2pgr
-#endif  // SRC_RELATION_H_
+#endif  // SRC_RELATION_HPP_

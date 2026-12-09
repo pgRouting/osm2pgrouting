@@ -19,60 +19,45 @@
  ***************************************************************************/
 
 
-#ifndef SRC_OSMDOCUMENTPARSERCALLBACK_H_
-#define SRC_OSMDOCUMENTPARSERCALLBACK_H_
-#pragma once
+#ifndef SRC_TYPE_HPP_
+#define SRC_TYPE_HPP_
 
-#ifdef BOOST_NO_CXX11_NULLPTR
-#define nullptr NULL
-#endif
-
-
-#include <string.h>
-#include "./XMLParser.h"
+#include <map>
+#include <cstdint>
+#include <cassert>
+#include <string>
+#include "./tag_value.hpp"
 
 namespace osm2pgr {
 
-class OSMDocument;
-class Node;
-class Way;
-class Relation;
-
-/**
-    Parser callback for OSMDocument files
-*/
-class OSMDocumentParserCallback :
-  public xml::XMLParserCallback {
-    //! reference to a OSMDocument object
-    OSMDocument& m_rDocument;
-    //! current way, which will be parsed
-    // Way* m_pActWay;
-
-    virtual void StartElement(const char *name, const char** atts);
-
-    virtual void EndElement(const char* name);
-
+class Tag_key : Element {
  public:
-    /**
-     *    Constructor
+    Tag_key() = default;
+    Tag_key(const Tag_key &) = default;
+    /** @brief build it
+     *    @param atts attributes read py the parser
      */
-    explicit OSMDocumentParserCallback(OSMDocument& doc) :
-        m_rDocument(doc),
-        last_node(nullptr),
-        last_way(nullptr),
-        last_relation(nullptr),
-        m_section(1) {
-    }
- private:
-    void show_progress();
+    explicit Tag_key(const char **atts);
+    void add_tag_value(const Tag_value &p_values);
+
+
+    /* to have or not to have */
+    bool has(const Tag &tag, const std::string &str) const;
+    bool has_tag_value(const Tag &tag) const;
+
+    /* get it*/
+    std::string get(const Tag &tag, const std::string &str) const;
+    const Tag_value& tag_value(const Tag &tag) const;
+    inline int64_t id() const {return osm_id();}
+    inline std::string name() const {return get_attribute("name");}
+
+    /* used in the export function */
+    std::vector<std::vector<std::string>> rows(
+            const std::vector<std::string> &columns) const;
 
  private:
-    Node *last_node;
-    Way *last_way;
-    Relation* last_relation;
-    int m_section;
-};  // class OSMDocumentParserCallback
+    std::map<std::string, Tag_value> m_Tag_values;
+};
 
-}  // end namespace osm2pgr
-
-#endif  // SRC_OSMDOCUMENTPARSERCALLBACK_H_
+}  // namespace osm2pgr
+#endif  // SRC_TYPE_HPP_
