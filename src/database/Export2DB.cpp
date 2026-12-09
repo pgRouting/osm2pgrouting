@@ -180,7 +180,7 @@ void Export2DB::createTables() const {
         Xaction.commit();
     } catch (const std::exception &e) {
         std::cerr <<  "\n" << e.what() << std::endl;
-        std::cerr <<  "FATAL ERROR: could not routing tables" << std::endl;
+        std::cerr <<  "FATAL ERROR: could not create routing tables" << std::endl;
         exit(1);
     }
 
