@@ -105,7 +105,7 @@ process_command_line(po::variables_map &vm) {
     std::cout << (vm.count("postgis")? "I" : "Don't I") << "nstall postgis if not found\n";
 #endif
     std::cout << (vm.count("clean")? "D" : "Don't d") << "rop tables\n";
-    std::cout << (vm.count("no-index")? "D" : "Don't c") << "reate indexes\n";
+    std::cout << (vm.count("no-index")? "Don't c" : "C") << "reate indexes\n";
     std::cout << (vm.count("addnodes")? "A" : "Don't a") << "dd OSM nodes\n";
 #if 0
     std::cout << (vm.count("addways")? "A" : "Don't a") << "dd OSM ways\n";
