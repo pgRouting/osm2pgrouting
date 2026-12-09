@@ -68,7 +68,7 @@ class Export2DB {
 #endif
 
      bool has_extension(const std::string &name) const;
-#ifndef NDBEUG
+#ifndef NDEBUG
      bool install_postGIS() const;
 #endif
 
