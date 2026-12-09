@@ -19,7 +19,7 @@
  ***************************************************************************/
 
 
-#include "parser/XMLParser.h"
+#include "parser/XMLParser.hpp"
 
 #include <cerrno>
 #include <cstring>
