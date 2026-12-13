@@ -23,14 +23,14 @@
 /*! @file */
 
 
-#include "collectors/turn_restrictions.h"
+#include "collectors/turn_restrictions.hpp"
 
 #include <fstream>
 #include <vector>
 #include <string>
 #include <iostream>
 #include <sstream>
-#include "utilities/quotes_handling.h"
+#include "utilities/quotes_handling.hpp"
 
 
 MyRelCollector::MyRelCollector() :
