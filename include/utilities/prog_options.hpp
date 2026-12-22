@@ -18,34 +18,18 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#ifndef SRC_CLASS_H_
-#define SRC_CLASS_H_
 
-#include <boost/lexical_cast.hpp>
-#include <osm_elements/osm_element.h>
-#include <cassert>
-#include <map>
-#include <string>
-#include <vector>
+#ifndef SRC_PROG_OPTIONS_HPP_
+#define SRC_PROG_OPTIONS_HPP_
 
-namespace osm2pgr {
-
-class Tag_value : public Element {
- public:
-     Tag_value() = default;
-     Tag_value(const Tag_value &) = default;
-     /** @brief build it */
-     explicit Tag_value(const char ** attributes);
+#include <boost/config.hpp>
+#include <boost/program_options.hpp>
+namespace po = boost::program_options;
 
 
-     /** @brief get it */
-     inline int64_t id() const {return osm_id();}
-     std::string name() const;
-     std::string get(const std::string &str) const;
-     std::vector<std::string> export_values() const; 
+using namespace std;
 
-};
+void get_option_description(po::options_description &od_desc);
+void process_command_line(po::variables_map &vm);
 
-
-}  // end namespace osm2pgr
-#endif  // SRC_CLASS_H_
+#endif  // SRC_PROG_OPTIONS_HPP_

@@ -26,8 +26,8 @@
 #include <fstream>
 #include <iostream> // for std::cout, std::cerr
 
-#include "utilities/quotes_handling.h"
-#include "collectors/turn_restrictions.h"
+#include "utilities/quotes_handling.hpp"
+#include "collectors/turn_restrictions.hpp"
 
 // For the DynamicHandler class
 #include <osmium/dynamic_handler.hpp>

@@ -1,0 +1,60 @@
+name: Build for Debian
+
+# manually triggered workflow
+
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Debian postgis
+    runs-on: ubuntu-latest
+
+    strategy:
+        fail-fast: false
+        matrix:
+          postgres: [14, 15, 16, 17, 18, 19]
+          postgis: ['3.7']
+          pqxx: ['8.0']
+
+    container:
+      image: postgis/postgis:${{ matrix.postgres }}-${{ matrix.postgis }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          apt update
+          apt install -y \
+            build-essential \
+            cmake \
+            libboost-program-options-dev \
+            libpqxx-dev \
+            libpqxx-${{ matrix.pqxx }} \
+            libexpat1 \
+            libexpat-dev \
+            libosmium2-dev \
+            zlib1g-dev
+
+      - name: Configure compiler
+        run: |
+          mkdir build
+          cd build
+          cmake ..
+
+      - name: Build
+        run: |
+          cd build
+          make -j $(nproc)
+          make install

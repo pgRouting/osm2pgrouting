@@ -18,35 +18,48 @@
  *   59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.             *
  ***************************************************************************/
 
-#ifndef SRC_PRINT_PROGRESS_H_
-#define SRC_PRINT_PROGRESS_H_
+
+#ifndef SRC_CONFIGURATIONPARSERCALLBACK_HPP_
+#define SRC_CONFIGURATIONPARSERCALLBACK_HPP_
 #pragma once
 
+#ifdef BOOST_NO_CXX11_NULLPTR
+#define nullptr NULL
+#endif
 
-#include <iostream>
-#include <string>
+#include <string.h>
+#include "XMLParser.hpp"
 
-template < typename T1 , typename T2>
-void
-print_progress(T1 wantProgress, T2 currentProgress) {
-    int length = 50;
-    double percent = static_cast <double> (currentProgress) /  static_cast <double>(wantProgress);
-    int fillerLength = static_cast<int>(percent * length);
 
-    std::string bar = "[";
-    for (int i = 0; i < fillerLength; i++) {
-        bar += "*";
-    }
+namespace osm2pgr {
 
-    bar += "|";
-    for (int i = 0; i < length - fillerLength; i++) {
-        bar += " ";
-    }
+class Configuration;
+class Tag_key;
 
-    bar += "]";
-    std::cout << "\r"
-        << bar
-        << " (" << static_cast<int>(100 * percent) << "%)"
-        << " Total processed: " << currentProgress << std::flush;
-}
-#endif  // SRC_PRINT_PROGRESS_H_
+/**
+  Parser callback for configuration files
+  */
+class ConfigurationParserCallback : public xml::XMLParserCallback {
+ public:
+    /**
+     *    Constructor
+     */
+    explicit ConfigurationParserCallback(Configuration& doc) :
+        m_config(doc),
+        m_current(nullptr) {
+        }
+ private:
+    //! reference to a Configuration object
+    Configuration& m_config;
+
+    //! current type, which will be parsed
+    Tag_key* m_current;
+
+    virtual void StartElement(const char *name, const char** atts);
+
+    virtual void EndElement(const char* name);
+};
+
+}  // namespace osm2pgr
+
+#endif  // SRC_CONFIGURATIONPARSERCALLBACK_HPP_
